@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Syllabite</title>
+<meta name="claude:search" content="Syllabite is a Cambridge IGCSE revision site laid out like a study desk. Answer five quick questions a day, open a notebook for each of ten subjects to see its syllabus topics, earn crumbs, collect stickers for achievements and spend crumbs in a bookshop on desk mats and desk snacks, and swap friend codes to compare stickers. Bold zine-style print look with a lamp switch for dark mode. Progress is saved in the browser only.">
+<meta name="description" content="IGCSE revision that follows the Cambridge syllabus point by point. Five questions a day, ten subjects, no sign-up.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/site.css">
+<script>
+/* Set lamp and desk mat before first paint so the page never flashes the wrong colours. */
+(function () {
+  var s = {};
+  try { s = JSON.parse(localStorage.getItem("syllabite.v1")) || {}; } catch (e) {}
+  var root = document.documentElement, lamp = s.lamp;
+  if (!lamp) lamp = root.dataset.theme === "dark" || (root.dataset.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches) ? "off" : "on";
+  root.dataset.lamp = lamp;
+  if (s.mat && s.mat !== "highlighter") root.dataset.mat = s.mat;
+})();
+</script>
+</head>
+<body>
+
+<header class="bar">
+  <div class="wrap">
+    <a class="mark" href="#desk" aria-label="Syllabite, back to the desk"><span>Syllabite</span><i></i><i></i></a>
+    <nav aria-label="Sections">
+      <a href="#notebooks">Notebooks</a>
+      <a href="#stickers">Stickers</a>
+      <a href="#shop">Bookshop</a>
+      <a href="#friends">Friends</a>
+      <a href="#game">Game</a>
+    </nav>
+    <div class="gap"></div>
+    <a class="crumbs" href="#shop" title="Crumbs to spend in the bookshop">
+      <svg class="crumb-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9c0-4 3-6 7-6s7 2 7 6-2 8-7 8-7-4-7-8z" fill="var(--mat)" stroke="var(--ink)" stroke-width="2"/><circle cx="8" cy="8" r="1.3" fill="var(--ink)"/><circle cx="12.5" cy="10.5" r="1.3" fill="var(--ink)"/><circle cx="8.5" cy="13" r="1.1" fill="var(--ink)"/></svg>
+      <b class="num" id="crumbs">0</b><span class="sr">crumbs</span>
+    </a>
+    <button class="lamp" id="lamp" type="button" aria-pressed="true"><span>Lamp</span></button>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="mat" id="desk">
+    <div class="col-a">
+      <div>
+        <h1>IGCSE revision, <em>point by point.</em></h1>
+        <p class="lede">Ten Cambridge subjects, cut into the exact points the syllabus lists. Start with <b>five questions</b>. There is nothing to sign up for, and your progress stays on this device.</p>
+      </div>
+      <div class="side">
+        <div class="count" id="count" hidden></div>
+        <div class="week">
+          <h3>This week</h3>
+          <ol id="week"></ol>
+          <p class="hand" id="streak"></p>
+          <div class="things" id="things" aria-label="Things on your desk"></div>
+        </div>
+      </div>
+    </div>
+    <div class="pad" id="daily" aria-live="polite"></div>
+  </section>
+
+  <section class="block" id="notebooks">
+    <div class="head">
+      <div>
+        <h2>Notebooks</h2>
+        <p>One per subject. Open one to see every topic in its syllabus and try the quick questions for any sub-topic.</p>
+      </div>
+      <button class="btn ghost" id="pickBtn" type="button" aria-pressed="false">Choose my subjects</button>
+    </div>
+    <div class="books" id="books"></div>
+  </section>
+
+  <section class="block" id="stickers">
+    <div class="head">
+      <div>
+        <h2>Sticker sheet</h2>
+        <p id="stickerLine">Sixteen stickers. You get them for revising, and no other way.</p>
+      </div>
+    </div>
+    <div class="sheet" id="sheet"></div>
+  </section>
+
+  <section class="block" id="shop">
+    <div class="head">
+      <div>
+        <h2>Bookshop</h2>
+        <p>Spend crumbs on things for your desk. Nothing here costs real money, and nothing here gives you marks.</p>
+      </div>
+    </div>
+    <div class="shop-grid">
+      <div>
+        <h3>Desk mats</h3>
+        <p class="sub">A mat recolours the whole site.</p>
+        <div class="mats" id="mats"></div>
+      </div>
+      <div>
+        <h3>For the desk</h3>
+        <p class="sub">These sit on your mat next to the week counter.</p>
+        <div class="shelf" id="shelf"></div>
+        <p class="earn"><b>How crumbs work:</b> 2 for each right answer, 5 for finishing a round, 5 more for a daily five with no mistakes.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="friends">
+    <div class="head">
+      <div>
+        <h2>Friends</h2>
+        <p>Swap codes to see each other's stickers and streaks. There are no accounts and no server, so a code is a snapshot: send a new one when you want friends to see your latest.</p>
+      </div>
+    </div>
+    <div class="fr-grid">
+      <div>
+        <h3>Your friend code</h3>
+        <p class="sub">It holds your nickname, crumbs, streak, right answers, stickers and desk mat. Nothing else.</p>
+        <label class="fld" for="nick">Nickname (does not need to be your real name)</label>
+        <input class="inp" id="nick" maxlength="16" autocomplete="off" placeholder="e.g. kopi_kid">
+        <textarea class="inp code" id="myCode" rows="3" readonly aria-label="Your friend code"></textarea>
+        <div class="fr-row"><button class="btn" type="button" id="copyCode">Copy code</button><button class="btn ghost" type="button" id="copyLink">Copy link</button></div>
+        <h3 class="gapt">Add a friend</h3>
+        <label class="fld" for="addCode">Paste their code or link</label>
+        <textarea class="inp code" id="addCode" rows="2" autocomplete="off" spellcheck="false"></textarea>
+        <div class="fr-row"><button class="btn" type="button" id="addBtn">Add friend</button><span class="note" id="addNote" role="status"></span></div>
+      </div>
+      <div>
+        <h3>On the next desk</h3>
+        <p class="sub" id="frEmpty">Nobody yet. Friends you add show up here.</p>
+        <div class="friends" id="frList"></div>
+      </div>
+    </div>
+    <div class="move">
+      <div>
+        <h3>Move to another device</h3>
+        <p class="sub">Pick a PIN and make a link. Open the link on your other device and type the PIN, and everything saved here is copied over. Anyone with both the link and the PIN gets a copy, so send the PIN separately and do not post the link in public.</p>
+        <label class="fld" for="pinOut">PIN, 4 to 8 digits</label>
+        <div class="fr-row"><input class="inp pin" id="pinOut" inputmode="numeric" maxlength="8" autocomplete="off"><button class="btn" type="button" id="mkMove">Make link</button></div>
+        <textarea class="inp code" id="moveOut" rows="3" readonly hidden aria-label="Your move link"></textarea>
+        <div class="fr-row"><button class="btn ghost" type="button" id="copyMove" hidden>Copy link</button><span class="note" id="mkNote" role="status"></span></div>
+      </div>
+      <div>
+        <h3>Got a link from your other device?</h3>
+        <p class="sub">Paste it here with its PIN. It replaces what is saved on this device.</p>
+        <label class="fld" for="moveIn">Link or code</label>
+        <textarea class="inp code" id="moveIn" rows="2" autocomplete="off" spellcheck="false"></textarea>
+        <label class="fld" for="pinIn">PIN</label>
+        <div class="fr-row"><input class="inp pin" id="pinIn" inputmode="numeric" maxlength="8" autocomplete="off"><button class="btn" type="button" id="doMove">Load it</button></div>
+        <span class="note" id="inNote" role="status"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="block game" id="game">
+    <div class="cart" aria-hidden="true">
+      <div class="cart-label"><b>THE<br>GAME</b><span>Year 2 to Year 11</span></div>
+    </div>
+    <div>
+      <h2>The game <span>isn't built yet.</span></h2>
+      <p>A story game is being planned for Year 2 up to Year 11. Fights are turn-based and a right answer is your move. There will be a main villain and a lot to collect. When it exists, it starts here.</p>
+      <div class="row"><span class="soon">Not playable yet</span><small>Crumbs and stickers you earn now are kept for it.</small></div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <h3>Made by a student, not by Cambridge</h3>
+      <p>Content can be wrong. Check with your teacher and the official syllabus. Lessons and questions here are AI-drafted and still waiting for a teacher's check. Not affiliated with or endorsed by Cambridge University Press &amp; Assessment.</p>
+    </div>
+    <div>
+      <h3>Your data stays here</h3>
+      <p>No accounts, no cookies, no tracking. Crumbs, stickers and progress are saved in this browser only, so they only reach another device if you make a PIN link under Friends. A friend code holds just the few numbers listed there. <button type="button" id="wipe">Delete everything saved on this device</button></p>
+    </div>
+    <div>
+      <h3>Credits</h3>
+      <p>Syllabus topic names are © Cambridge University Press &amp; Assessment. Typefaces: Bricolage Grotesque, Atkinson Hyperlegible Next and Shantell Sans, all under the SIL Open Font Licence.</p>
+    </div>
+  </div>
+</footer>
+
+<nav class="tabs" aria-label="Sections">
+  <a href="#desk">Desk</a><a href="#notebooks">Books</a><a href="#stickers">Stickers</a><a href="#shop">Shop</a><a href="#friends">Friends</a><a href="#game">Game</a>
+</nav>
+
+<div class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle"><div class="page" id="page"></div></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="data/subjects.js"></script>
+<script src="data/questions.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

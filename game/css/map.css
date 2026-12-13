@@ -1,0 +1,84 @@
+/* Low Water: the maps. Owner: map worker. Goes with js/map.js; class names are listed there and
+   in bible/05-map.md. Inks come from css/art.css (--paper --ink --mud --sea --lamp --fog --white
+   --clay); every rule here carries the default as a fallback. No gradients, no blur, no radius. */
+
+.lw-map {
+  --lw-map-display: var(--display, "Bricolage", "Arial Narrow", "Helvetica Neue", Arial, sans-serif);
+  --lw-map-hand: var(--hand, "Shantell", "Comic Sans MS", "Segoe Print", cursive);
+  --lw-map-body: var(--body, "Atkinson", "Segoe UI", Verdana, sans-serif);
+  display: block; max-width: 100%; color: var(--ink, #22262e);
+}
+.lw-map-svg { display: block; width: 100%; height: auto; background: var(--paper, #f3efe2);
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.lw-map-svg text { fill: var(--ink, #22262e); }
+
+/* lettering */
+.lw-map-name, .lw-map-title, .lw-map-district, .lw-map-tag, .lw-map-numtext, .lw-map-stamptext,
+.lw-map-straynum, .lw-map-furn-n, .lw-map-boardtext, .lw-map-fogname {
+  font-family: var(--lw-map-display); font-stretch: 75%; font-weight: 800; }
+.lw-map-name { font-size: 16.5px; paint-order: stroke; stroke: var(--paper, #f3efe2); stroke-width: 4.5px; stroke-linejoin: miter; }
+.lw-map-name.is-fogged { font-weight: 700; }
+.lw-map-name.is-onsea { stroke: none; fill: var(--paper, #f3efe2); }
+.lw-map-label.is-locked .lw-map-name { font-weight: 600; }
+.lw-map-label.is-locked rect { fill: var(--fog, #b9bdb8); }
+.lw-map-svg .lw-map-tag { font-size: 12px; fill: var(--paper, #f3efe2); letter-spacing: .02em; }
+.lw-map-svg .lw-map-label.is-locked .lw-map-tag { fill: var(--ink, #22262e); }
+.lw-map-title { font-size: 25px; letter-spacing: .01em; }
+.lw-map-district { font-size: 13px; letter-spacing: .16em; paint-order: stroke; stroke: var(--paper, #f3efe2); stroke-width: 4px; }
+.lw-map-subject { font-family: var(--lw-map-body); font-size: 9.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  paint-order: stroke; stroke: var(--paper, #f3efe2); stroke-width: 3.5px; }
+.lw-map-note { font-family: var(--lw-map-hand); font-size: 11.5px; font-weight: 500;
+  paint-order: stroke; stroke: var(--paper, #f3efe2); stroke-width: 3.5px; stroke-linejoin: round; }
+.lw-map-svg .lw-map-note.is-onsea { stroke: none; fill: var(--paper, #f3efe2); }
+.lw-map-svg .lw-map-fognote { stroke: none; font-size: 13px; }
+.lw-map-svg .lw-map-fogname { font-size: 12px; font-weight: 600; fill: #7d827e; letter-spacing: .03em; }
+.lw-map-svg .lw-map-fogname.is-big { font-size: 17px; font-weight: 800; }
+.lw-map-svg .lw-map-sounding { font-family: var(--lw-map-body); font-size: 10px; font-style: italic; fill: var(--paper, #f3efe2); }
+.lw-map-svg .lw-map-sounding.is-drying { fill: var(--mud, #8a5a3c); text-decoration: underline; }
+.lw-map-furn-n { font-size: 13px; }
+.lw-map-tideword { font-family: var(--lw-map-body); font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+.lw-map-furn-num { font-family: var(--lw-map-body); font-size: 9.5px; font-weight: 700; paint-order: stroke; stroke: var(--paper, #f3efe2); stroke-width: 3px; }
+.lw-map-postnum { font-family: var(--lw-map-body); font-size: 9px; font-weight: 700; }
+.lw-map-boardtext { font-size: 7px; letter-spacing: .06em; }
+.lw-map-svg .lw-map-stamptext { font-size: 11.5px; letter-spacing: .14em; fill: var(--sea, #2f7f73); }
+.lw-map-svg .lw-map-straynum { font-size: 11px; fill: var(--paper, #f3efe2); }
+.lw-map-svg .lw-map-numtext { font-size: 30px; fill: inherit; }
+.lw-map-svg .lw-map-numtext.is-small { font-size: 23px; }
+
+/* picking and focus: a dashed lamp box, square corners */
+.lw-map-hit, .lw-map-hitproxy { cursor: pointer; outline: none; }
+.lw-map-hit[data-state="locked"], .lw-map-hit[data-state="fogged"], .lw-map-hit[data-state="waiting"] { cursor: help; }
+.lw-map-focusbox { visibility: hidden; pointer-events: none; }
+.lw-map-hit:hover .lw-map-focusbox { visibility: visible; stroke-opacity: .55; }
+.lw-map-hit:focus .lw-map-focusbox, .lw-map-hit.is-selected .lw-map-focusbox { visibility: visible; stroke-opacity: 1; }
+.lw-map-hit:focus:not(:focus-visible):not(.is-selected) .lw-map-focusbox { visibility: hidden; }
+.lw-map-hit:focus-visible .lw-map-focusbox { visibility: visible; stroke-opacity: 1; }
+
+/* wide and phone layouts */
+.lw-map-nums, .lw-map-hit--compact, .lw-map-legend, .lw-map-hitproxy.lw-map-hit--compact { display: none; }
+.lw-map--compact .lw-map-nums, .lw-map--compact .lw-map-hit--compact { display: inline; }
+.lw-map--compact .lw-map-names, .lw-map--compact .lw-map-hit--wide, .lw-map--compact .lw-map-plate, .lw-map--compact .lw-map-scalebar,
+.lw-map--compact .lw-map-stagecard, .lw-map--compact .lw-map-sounding, .lw-map--compact .lw-map-note, .lw-map--compact .lw-map-fogname,
+.lw-map--compact .lw-map-compass text { display: none; }
+
+.lw-map--compact .lw-map-legend { display: block; list-style: none; margin: 8px 0 0; padding: 0; border-top: 2px solid var(--ink, #22262e); }
+.lw-map-legend li { margin: 0; padding: 0; border-bottom: 1px solid var(--ink, #22262e); }
+.lw-map-legend-btn { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; margin: 0; padding: 5px 6px; text-align: left;
+  background: var(--paper, #f3efe2); color: var(--ink, #22262e); border: 0; border-radius: 0; font: 400 15px/1.2 var(--lw-map-body); cursor: pointer; }
+.lw-map-legend-btn:focus-visible { outline: 3px dashed var(--lamp, #f08a24); outline-offset: -3px; }
+.lw-map-legend-n { flex: 0 0 34px; height: 30px; display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+  font: 800 19px/1 var(--lw-map-display); font-stretch: 75%; background: var(--ink, #22262e); color: var(--paper, #f3efe2); border: 2px solid var(--ink, #22262e); }
+.lw-map-legend-btn[data-state="open"] .lw-map-legend-n { background: var(--lamp, #f08a24); color: var(--ink, #22262e); }
+.lw-map-legend-btn[data-state="locked"] .lw-map-legend-n, .lw-map-legend-btn[data-state="waiting"] .lw-map-legend-n { background: var(--paper, #f3efe2); color: var(--ink, #22262e); border-color: var(--fog, #b9bdb8); }
+.lw-map-legend-btn[data-state="mastered"] .lw-map-legend-n { border-bottom: 6px solid var(--lamp, #f08a24); }
+.lw-map-legend-name { flex: 1 1 auto; font: 800 17px/1.1 var(--lw-map-display); font-stretch: 75%; }
+.lw-map-legend-name small { display: block; font: 400 13px/1.25 var(--lw-map-body); font-stretch: 100%; }
+.lw-map-legend-state { flex: 0 0 auto; font: 500 13px/1.1 var(--lw-map-hand); text-align: right; max-width: 40%; }
+
+/* the two small loops: smoke and the cuts in the water. Stepped, like a flip book. */
+@media (prefers-reduced-motion: no-preference) {
+  .lw-map:not(.lw-map--still) .lw-map-smoke { animation: lw-map-smoke 2.8s steps(3, end) infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
+  .lw-map:not(.lw-map--still) .lw-map-waterline { animation: lw-map-water 3.6s steps(3, end) infinite alternate; }
+}
+@keyframes lw-map-smoke { from { transform: translate(0, 0) skewX(0deg); } to { transform: translate(1.5px, -2px) skewX(-5deg); } }
+@keyframes lw-map-water { from { transform: translateX(0); } to { transform: translateX(5px); } }

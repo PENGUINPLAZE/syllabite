@@ -19,6 +19,7 @@
     early: false, late: false,
     daily: { date: null, ids: [], i: 0, score: 0, done: false },
     badges: {},          // badge id -> date earned
+    self: {}, coreOnly: false,           // self-marked written questions; hide Extended-only blocks
     fid: null, name: "", friends: []   // friend-code id, nickname, snapshots friends gave you
   };
   var S = load();
@@ -80,8 +81,8 @@
         return SUBJECTS.filter(function (s) { return rightIn(s.key); }).length >= 8; } },
     { id: "topic", name: "Closed chapter", how: "Every quick question in one topic right", glyph: "Ch.", shape: "ticket", ink: "pop", test: function () {
         return SUBJECTS.some(function (s) { return s.topics.some(function (t) {
-          var ids = {}; t.subs.forEach(function (x) { ids[x.id] = 1; });
-          var qs = (QUESTIONS[s.key] || []).filter(function (q) { return ids[q.sub]; });
+          var ids = {}; t.lessons.forEach(function (x) { ids[x.id] = 1; });
+          var qs = (QUESTIONS[s.key] || []).filter(function (q) { return ids[q.lesson]; });
           return qs.length >= 3 && qs.every(function (q) { return S.seen[q.id] === "r"; }); }); }); } },
     { id: "c100", name: "Century", how: "100 right answers", glyph: "100", shape: "circle", ink: "cool", test: function () { return S.right >= 100; } },
     { id: "c500", name: "Five hundred", how: "500 right answers", glyph: "500", shape: "burst", ink: "mat", test: function () { return S.right >= 500; } },
@@ -145,9 +146,9 @@
     }
   }
   function recordAnswer(q, ok) {
-    var prev = S.seen[q.id];
+    var prev = S.seen[q.id], earned = 0;
     S.answered++;
-    if (ok) { S.right++; S.crumbs += 2; if (prev === "w") S.fixed++; S.seen[q.id] = "r"; }
+    if (ok) { if (prev !== "r") { S.right++; S.crumbs += 2; earned = 2; } if (prev === "w") S.fixed++; S.seen[q.id] = "r"; }
     else if (prev !== "r") S.seen[q.id] = "w";
     var t = today(), h = new Date().getHours();
     if (S.days.indexOf(t) < 0) S.days.push(t);
@@ -156,12 +157,9 @@
     S.best = Math.max(S.best, streak());
     save(); checkBadges(); save();
     renderCrumbs(); renderWeek(); renderBooks(); renderShop(); renderFriends();
+    return earned;
   }
-  function subName(q) {
-    var s = BYKEY[q.subject], title = "";
-    s.topics.forEach(function (t) { t.subs.forEach(function (x) { if (x.id === q.sub) title = x.title; }); });
-    return s.name + " " + q.sub + (title ? ", " + title : "");
-  }
+  function subName(q) { return q.where; }
   /* round = { ids, i, score, title, daily } ; draws into box and calls done() once at the end */
   function playRound(box, round, onChange, afterHtml) {
     var q = QBYID[round.ids[round.i]];
@@ -187,7 +185,7 @@
       });
       if (ok) round.score++;
       round.i++;
-      recordAnswer(q, ok);
+      round.earned = (round.earned || 0) + recordAnswer(q, ok);
       if (onChange) onChange();
       var why = el("div", "why", "<span class='hand'>" + (ok ? "Right." : "Not this time. It's " + "ABCDEF"[q.answer] + ".") + "</span>" + esc(q.why));
       body.appendChild(why);
@@ -197,7 +195,7 @@
       foot.appendChild(next); body.appendChild(foot); next.focus({ preventScroll: true });
     }
     function finish() {
-      var n = round.ids.length, bonus = 5, clean = round.daily && round.score === n;
+      var n = round.ids.length, bonus = round.daily ? 5 : 0, clean = round.daily && round.score === n;
       if (!round.paid) {
         round.paid = true; S.rounds++; S.crumbs += bonus;
         if (round.daily) { S.dailies++; if (clean) { S.perfect++; S.crumbs += 5; } }
@@ -208,7 +206,7 @@
       box.appendChild(el("div", "pad-top", "<span>" + esc(round.title) + "</span><span>Done</span>"));
       var b = el("div", "pad-body",
         "<p class='score num'>" + round.score + "<small> out of " + n + "</small></p>" +
-        "<ul class='tally'><li><span>Right answers</span><b>+" + round.score * 2 + "</b></li><li><span>Finished the round</span><b>+" + bonus + "</b></li>" +
+        "<ul class='tally'><li><span>Right for the first time</span><b>+" + (round.earned || 0) + "</b></li>" + (bonus ? "<li><span>Finished the daily five</span><b>+" + bonus + "</b></li>" : "") +
         (clean ? "<li><span>No mistakes</span><b>+5</b></li>" : "") + "<li><span>Crumbs now</span><b>" + S.crumbs + "</b></li></ul>");
       var foot = el("div", "pad-foot"); b.appendChild(foot); box.appendChild(b);
       afterHtml(foot);
@@ -219,8 +217,8 @@
     var box = $("daily");
     if (!pool().length) { box.innerHTML = "<div class='pad-top'><span>Today's five</span></div><div class='pad-body'><p>No questions loaded. Pick at least one subject under Notebooks.</p></div>"; return; }
     var d = S.daily;
-    var round = { ids: d.ids, i: d.i, score: d.score, title: "Today's five", daily: true, paid: d.done };
-    function sync() { d.i = round.i; d.score = round.score; if (round.paid) d.done = true; save(); }
+    var round = { ids: d.ids, i: d.i, score: d.score, title: "Today's five", daily: true, paid: d.done, earned: d.earned || 0 };
+    function sync() { d.i = round.i; d.score = round.score; d.earned = round.earned || 0; if (round.paid) d.done = true; save(); }
     function after(foot) {
       var again = el("button", "btn", "Another five"); again.type = "button";
       again.addEventListener("click", function () {
@@ -309,62 +307,239 @@
     if (!picking) { S.daily.date = S.daily.done || S.daily.i ? S.daily.date : null; renderDaily(); }
   });
 
-  /* ---------- open notebook ---------- */
-  var openKey = null;
-  function openBook(key) {
-    var s = BYKEY[key]; if (!s) return closeBook(true);
-    openKey = key;
-    var page = $("page"), r = rightIn(key);
-    page.innerHTML = "";
-    var top = el("div", "page-top", "<div><h2 id='panelTitle'>" + esc(s.name) + "</h2><p class='facts'>Cambridge IGCSE " + s.code + ", syllabus for " + esc(s.years) +
-      ". " + s.lessons + " lessons and " + s.questions + " questions written. " + r + " of " + s.quick + " quick questions right.</p>" +
-      "<p class='facts'>Lesson pages come next. For now each sub-topic opens its multiple-choice questions.</p></div>");
-    var x = el("button", "x", "Close"); x.type = "button"; x.addEventListener("click", function () { closeBook(); });
-    top.appendChild(x); page.appendChild(top);
-    var quiz = el("div", "pad"); quiz.hidden = true; page.appendChild(quiz);
-    var list = el("div"); page.appendChild(list);
-    drawList();
-    $("panel").classList.add("open"); document.body.style.overflow = "hidden"; $("panel").scrollTop = 0; x.focus();
+  /* ---------- open notebook: topic list, lesson pages, papers ---------- */
+  var LESSON = {};      // slug -> { s: subject, t: topic, l: lesson }
+  SUBJECTS.forEach(function (s) { s.topics.forEach(function (t) { t.lessons.forEach(function (l) { LESSON[l.slug] = { s: s, t: t, l: l }; }); }); });
+  var loading = {}, katexReady = null;
+  function loadScript(src) { return new Promise(function (ok, no) { var e = document.createElement("script"); e.src = src; e.onload = ok; e.onerror = no; document.head.appendChild(e); }); }
+  function loadSubject(key) {
+    if (!loading[key]) loading[key] = loadScript("data/lessons/" + key + ".js").then(function () { return window.SYB_LESSONS[key]; });
+    return loading[key];
+  }
+  function typeset(node) {            // draws $...$ maths and \ce{} chemistry with the local KaTeX copy
+    if (node.textContent.indexOf("$") < 0) return;
+    if (!katexReady) {
+      var css = el("link"); css.rel = "stylesheet"; css.href = "vendor/katex/katex.min.css"; document.head.appendChild(css);
+      katexReady = loadScript("vendor/katex/katex.min.js").then(function () { return loadScript("vendor/katex/contrib/mhchem.min.js"); })
+        .then(function () { return loadScript("vendor/katex/contrib/auto-render.min.js"); });
+    }
+    katexReady.then(function () {
+      window.renderMathInElement(node, { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }], throwOnError: false });
+    }, function () {});
+  }
+  function showPanel(focusEl) { $("panel").classList.add("open"); document.body.style.overflow = "hidden"; $("panel").scrollTop = 0; if (focusEl) focusEl.focus({ preventScroll: true }); }
+  function closeBtn() { var x = el("button", "x", "Close"); x.type = "button"; x.addEventListener("click", function () { closeBook(); }); return x; }
+  function closeBook(silent) {
+    if (!$("panel").classList.contains("open")) return;
+    $("panel").classList.remove("open"); document.body.style.overflow = "";
+    if (!silent) { try { history.pushState(null, "", "#notebooks"); } catch (e) { location.hash = "notebooks"; } }
+  }
 
-    function drawList() {
-      list.innerHTML = "";
-      s.topics.forEach(function (t) {
-        list.appendChild(el("h3", "", "<span>" + esc(t.id) + "</span>" + esc(t.title)));
-        var ul = el("ul", "subs");
-        t.subs.forEach(function (sub) {
-          var qs = (QUESTIONS[key] || []).filter(function (q) { return q.sub === sub.id; });
-          var got = qs.filter(function (q) { return S.seen[q.id] === "r"; }).length;
-          var li = el("li"), row, inner = "<span class='id'>" + esc(sub.id) + "</span><span>" + esc(sub.title) + "</span>";
-          if (qs.length) {
-            row = el("button", "subrow" + (got === qs.length ? " done" : ""), inner + "<span class='st'>" + (got === qs.length ? "All " + qs.length + " right" : got + " of " + qs.length + " right") + "</span>");
-            row.type = "button";
-            row.addEventListener("click", function () {
-              var round = { ids: qs.map(function (q) { return q.id; }), i: 0, score: 0, title: sub.id + " " + sub.title };
-              quiz.hidden = false; list.hidden = true; $("panel").scrollTop = 0;
-              playRound(quiz, round, null, function (foot) {
-                var back = el("button", "btn", "Back to the topic list"); back.type = "button";
-                back.addEventListener("click", function () { quiz.hidden = true; list.hidden = false; drawList(); });
-                foot.appendChild(back);
-              });
-            });
-          } else {
-            row = el("div", "subrow", inner + "<span class='st'>" + (sub.lesson ? "Written questions only" : "Not written yet") + "</span>");
-          }
-          li.appendChild(row); ul.appendChild(li);
+  function showBook(key) {
+    var s = BYKEY[key], page = $("page"), r = rightIn(key); page.innerHTML = "";
+    var top = el("div", "page-top", "<div><h2 id='panelTitle'>" + esc(s.name) + "</h2><p class='facts'>Cambridge IGCSE " + s.code + ", syllabus for " + esc(s.years) +
+      ". " + s.lessons + " lessons and " + s.questions + " questions. " + r + " of " + s.quick + " quick questions right.</p>" +
+      "<p class='facts'><a href='#" + key + "-papers'>Past papers and more help for " + esc(s.name) + "</a></p></div>");
+    var x = closeBtn(); top.appendChild(x); page.appendChild(top);
+    s.topics.forEach(function (t) {
+      page.appendChild(el("h3", "", "<span>" + esc(t.id) + "</span>" + esc(t.title)));
+      var ul = el("ul", "subs");
+      t.lessons.forEach(function (l) {
+        var qs = (QUESTIONS[key] || []).filter(function (q) { return q.lesson === l.id; });
+        var done = qs.length && qs.every(function (q) { return S.seen[q.id] === "r"; });
+        var li = el("li"), a = el("a", "subrow" + (done ? " done" : ""),
+          "<span class='id'>" + esc(l.id.slice(l.id.indexOf("-") + 1)) + "</span><span>" + esc(l.title.replace(/(^|; )\S+ /g, "$1")) + "</span>" +
+          "<span class='st'>" + (done ? "Quick questions all right · " : "") + l.mins + " min · " + plural(l.q, "question") + " · " + plural(l.cards, "card") + "</span>");
+        a.href = "#" + l.slug; li.appendChild(a); ul.appendChild(li);
+      });
+      t.missing.forEach(function (m) {
+        var li = el("li"); li.appendChild(el("div", "subrow", "<span class='id'>" + esc(m.id) + "</span><span>" + esc(m.title) + "</span><span class='st'>Not written yet</span>")); ul.appendChild(li);
+      });
+      page.appendChild(ul);
+    });
+    showPanel(x);
+  }
+
+  function schemeHtml(x, levels) {
+    var h = "";
+    if (x.answer != null && !x.ms) h += "<p><b>Answer:</b> " + esc(x.answer) + "</p>";
+    if (x.ms && x.ms.length) {
+      h += "<p class='ms-h'>" + (levels ? "What a good answer covers (marked by best-fit level, so these are not tick-boxes)" : x.max ? "Mark scheme, any " + x.max + " of these" : "Mark scheme") + "</p><ul class='ms'>" +
+        x.ms.map(function (m) { return "<li><span>" + m.t + "</span><b>" + m.m + "</b></li>"; }).join("") + "</ul>";
+    }
+    if (x.checklist) h += "<p class='ms-h'>Your drawing should show</p><ul class='tick'>" + x.checklist.map(function (c) { return "<li>" + c + "</li>"; }).join("") + "</ul>";
+    if (x.accept) h += "<p class='ms-h'>Also accepted</p><ul class='tick'>" + x.accept.map(function (c) { return "<li>" + c + "</li>"; }).join("") + "</ul>";
+    if (x.reject) h += "<p class='ms-h'>Not accepted</p><ul class='tick no'>" + x.reject.map(function (c) { return "<li>" + c + "</li>"; }).join("") + "</ul>";
+    if (x.model) h += "<p class='ms-h'>Model answer</p><div class='model'>" + x.model + "</div>";
+    return h;
+  }
+  function questionBlock(q, n) {
+    var LEVEL = { core: "", extended: " · Extended", challenge: " · Challenge" };
+    var art = el("article", "q");
+    var seenTag = S.seen[q.id] === "r" || S.self[q.id] === "r" ? "<em class='got'>Got it before</em>" : "";
+    art.appendChild(el("header", "", "<b>Question " + n + "</b><span>" + esc(q.style || "") + " style · " + plural(q.marks, "mark") + (LEVEL[q.level] || "") + "</span>" + seenTag));
+    if (q.context) art.appendChild(el("div", "q-text", q.context));
+    if (q.stem) art.appendChild(el("div", "q-text stem", q.stem));
+    var out = el("div", "q-out");
+    function explain(extraHtml) {
+      out.innerHTML = (extraHtml || "") + (q.why ? "<p class='ms-h'>Why</p><div class='model'>" + q.why + "</div>" : "") +
+        "<p class='draft'>AI-drafted question and mark scheme, not yet checked by a teacher.</p>";
+      typeset(out);
+    }
+    if (q.type === "mcq") {
+      var opts = el("div", "opts");
+      q.options.forEach(function (o, i) {
+        var b = el("button", "opt", "<i>" + "ABCDEF"[i] + "</i><span>" + o + "</span>"); b.type = "button";
+        b.addEventListener("click", function () {
+          [].forEach.call(opts.children, function (c, j) { c.disabled = true; c.classList.add(j === q.answer ? "right" : j === i ? "wrong" : "dim"); });
+          recordAnswer(q, i === q.answer);
+          explain("<p class='hand verdict'>" + (i === q.answer ? "Right." : "Not this time. It's " + "ABCDEF"[q.answer] + ".") + "</p>");
         });
-        list.appendChild(ul);
+        opts.appendChild(b);
+      });
+      art.appendChild(opts);
+    } else if (q.type === "numeric" && q.num) {
+      var row = el("div", "fr-row"), inp = el("input", "inp numin"), go = el("button", "btn", "Check my answer");
+      inp.id = "a-" + q.id; inp.setAttribute("inputmode", "decimal"); inp.setAttribute("aria-label", "Your answer" + (q.num.unit ? " in " + q.num.unit : "")); inp.autocomplete = "off"; go.type = "button";
+      row.appendChild(inp); if (q.num.unit) row.appendChild(el("span", "unit", esc(q.num.unit))); row.appendChild(go); art.appendChild(row);
+      var check = function () {
+        var v = parseFloat(inp.value.replace(",", ".").replace(/[^0-9.eE+-]/g, ""));
+        if (isNaN(v)) { out.innerHTML = "<p class='draft'>Type a number first.</p>"; return; }
+        var ok = Math.abs(v - q.num.value) <= Math.max(+q.num.tolerance || 0, Math.abs(q.num.value) * 1e-9);
+        inp.disabled = go.disabled = true; recordAnswer(q, ok);
+        explain("<p class='hand verdict'>" + (ok ? "Right." : "Not this time. The answer is " + esc(q.num.value + " " + (q.num.unit || "")) + ".") + "</p>" + schemeHtml(q));
+      };
+      go.addEventListener("click", check); inp.addEventListener("keydown", function (e) { if (e.key === "Enter") check(); });
+    } else {
+      var slots = [];
+      if (q.parts) q.parts.forEach(function (p) {
+        var d = el("div", "part", "<div class='q-text'><b class='lab'>(" + esc(p.label) + ")</b>" + p.prompt + "<span class='pm'>[" + p.marks + "]</span></div>");
+        var ta = el("textarea", "inp ans"); ta.rows = Math.min(8, 2 + p.marks); ta.setAttribute("aria-label", "Your answer to part " + p.label); d.appendChild(ta);
+        var slot = el("div", "q-out"); d.appendChild(slot); slots.push([slot, p]); art.appendChild(d);
+      });
+      else if (q.type !== "drawing") { var ta = el("textarea", "inp ans"); ta.rows = Math.min(10, 2 + q.marks); ta.setAttribute("aria-label", "Your answer"); art.appendChild(ta); }
+      else art.appendChild(el("p", "draft", "Draw this one on paper, then compare it with the checklist."));
+      var bar = el("div", "fr-row"), show = el("button", "btn", "Show mark scheme"); show.type = "button"; bar.appendChild(show);
+      if (q.hint) { var hb = el("button", "btn ghost", "Hint"); hb.type = "button"; hb.addEventListener("click", function () { hb.replaceWith(el("span", "note", q.hint)); typeset(bar); }); bar.appendChild(hb); }
+      bar.appendChild(el("span", "note", "Answers typed here are not saved."));
+      art.appendChild(bar);
+      show.addEventListener("click", function () {
+        slots.forEach(function (sp) { sp[0].innerHTML = schemeHtml(sp[1]); typeset(sp[0]); });
+        explain(schemeHtml(q, q.levels));
+        var self = el("div", "fr-row self", "<span>Mark it yourself. Did you get it?</span>");
+        [["r", "Got it"], ["w", "Not yet"]].forEach(function (o) {
+          var b = el("button", "btn ghost", o[1]); b.type = "button";
+          b.addEventListener("click", function () { S.self[q.id] = o[0]; save(); self.innerHTML = "<span>" + (o[0] === "r" ? "Marked as got it." : "Marked as not yet. Come back to it.") + "</span>"; });
+          self.appendChild(b);
+        });
+        out.appendChild(self); show.disabled = true;
       });
     }
+    art.appendChild(out);
+    return art;
   }
-  function closeBook(silent) {
-    if (!openKey && !$("panel").classList.contains("open")) return;
-    openKey = null; $("panel").classList.remove("open"); document.body.style.overflow = "";
-    if (!silent && BYKEY[location.hash.slice(1)]) { try { history.replaceState(null, "", "#notebooks"); } catch (e) { location.hash = "notebooks"; } }
+  function deck(cards) {
+    var box = el("div", "deck"), i = 0, back = false;
+    if (!cards.length) { box.innerHTML = "<p class='facts'>No flashcards for this lesson yet.</p>"; return box; }
+    var card = el("button", "card"), row = el("div", "fr-row"); card.type = "button";
+    var prev = el("button", "btn ghost", "Previous"), next = el("button", "btn", "Next card"), count = el("span", "note num");
+    prev.type = next.type = "button";
+    function draw() {
+      card.innerHTML = "<small>" + (back ? "Answer" : "Question") + "</small><div>" + (back ? cards[i].b : cards[i].f) + "</div><em>" + (back ? "Tap to see the question" : "Tap to flip") + "</em>";
+      card.classList.toggle("back", back); count.textContent = (i + 1) + " of " + cards.length; typeset(card);
+    }
+    card.addEventListener("click", function () { back = !back; draw(); });
+    prev.addEventListener("click", function () { i = (i + cards.length - 1) % cards.length; back = false; draw(); });
+    next.addEventListener("click", function () { i = (i + 1) % cards.length; back = false; draw(); });
+    row.appendChild(prev); row.appendChild(next); row.appendChild(count); box.appendChild(card); box.appendChild(row); draw();
+    return box;
   }
-  function route() { var k = location.hash.slice(1); if (BYKEY[k]) openBook(k); else closeBook(true); }
+  function linkList(list) {
+    return "<ul class='links'>" + list.map(function (r) {
+      return "<li><a target='_blank' rel='noopener' href='" + esc(r.url) + "'>" + esc(r.title) + "</a><span class='kind'>" + esc(r.type || "") + "</span>" + (r.why ? "<small>" + esc(r.why) + "</small>" : "") + "</li>";
+    }).join("") + "</ul>";
+  }
+  function helpHtml(links, tid, subId) {
+    if (!links) return "<p class='facts'>No links collected for this subject yet.</p>";
+    var h = "", t = tid ? links.topics[tid] : null;
+    var res = t ? t.res.filter(function (r) { return !r.sub || r.sub === subId; }) : [];
+    if (res.length) h += "<h3 class='plain'>For this topic</h3>" + linkList(res);
+    h += "<h3 class='plain'>" + (res.length ? "For the whole subject" : "Free help for this subject") + "</h3>" + linkList(links.general);
+    var papers = links.papers.filter(function (p) { return !t || !t.papers.length || !p.paper || t.papers.indexOf(p.paper) > -1; });
+    if (papers.length) {
+      h += "<h3 class='plain'>" + (t ? "Past papers that can test this topic" : "Past papers Cambridge publishes for free") + "</h3>";
+      var KIND = { "question-paper": "Question paper", "mark-scheme": "Mark scheme", "examiner-report": "Examiner report", "insert": "Insert", "confidential-instructions": "Practical instructions", "answer-sheet": "Answer sheet", "notice": "Notice" };
+      links.sessions.forEach(function (ss) {
+        var mine2 = papers.filter(function (p) { return p.session === ss.session; }); if (!mine2.length) return;
+        var groups = {}, order = [];
+        mine2.forEach(function (p) { var k = p.comp || "~"; if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(p); });
+        h += "<p class='sess'><b>" + esc(ss.session) + "</b> " + esc(ss.note || "") + "</p><ul class='papers'>" + order.map(function (k) {
+          return "<li><span>" + (k === "~" ? "Whole series" : "Paper " + esc(k)) + "</span><span>" + groups[k].map(function (p) {
+            return "<a target='_blank' rel='noopener' href='" + esc(p.url) + "'>" + (KIND[p.kind] || esc(p.kind)) + "</a>"; }).join("") + "</span></li>";
+        }).join("") + "</ul>";
+      });
+    }
+    if (t && t.tip) h += "<p class='facts'>" + esc(t.tip) + "</p>";
+    h += "<p class='facts'>" + esc(links.archive || "") + " Every link opens the publisher's own site in a new tab. Links last checked " + esc(links.checked || "") + ".</p>";
+    return h;
+  }
+  function showPapers(key) {
+    var s = BYKEY[key], page = $("page"); page.innerHTML = "";
+    var top = el("div", "page-top", "<div><p class='crumbline'><a href='#" + key + "'>Back to " + esc(s.name) + " topics</a></p><h2 id='panelTitle'>Past papers and help</h2><p class='facts'>" + esc(s.name) + " " + s.code + "</p></div>");
+    var x = closeBtn(); top.appendChild(x); page.appendChild(top);
+    var body = el("div", "notes", "<p class='facts'>Opening the list.</p>"); page.appendChild(body); showPanel(x);
+    loadSubject(key).then(function (L) { body.innerHTML = helpHtml(L.links, null, null); }, function () { body.innerHTML = "<p>Could not load this subject's links. Check your connection and try again.</p>"; });
+  }
+  function showLesson(slug) {
+    var ref = LESSON[slug], s = ref.s, l = ref.l, page = $("page"); page.innerHTML = "";
+    var top = el("div", "page-top", "<div><p class='crumbline'><a href='#" + s.key + "'>Back to " + esc(s.name) + " topics</a> · " + esc(ref.t.id + " " + ref.t.title) + "</p>" +
+      "<h2 id='panelTitle' class='lesson-h'>" + esc(l.title) + "</h2><p class='facts'>About " + l.mins + " minutes. " +
+      (l.status === "draft-ai" ? "AI-drafted and not yet checked by a teacher, so check anything that looks off against the syllabus." : "Checked by a teacher.") + "</p></div>");
+    var x = closeBtn(); top.appendChild(x); page.appendChild(top);
+    var tabs = el("div", "ltabs"), pane = el("div", "pane", "<p class='facts'>Opening the lesson.</p>"); tabs.setAttribute("role", "tablist");
+    page.appendChild(tabs); page.appendChild(pane); showPanel(x);
+    loadSubject(s.key).then(function (L) {
+      var d = L.lessons[l.id], views = [
+        ["Notes", function () {
+          var box = el("div", "notes" + (S.coreOnly ? " core-only" : ""));
+          if (d.flags.length) box.appendChild(el("div", "flag", "<b>Still to be checked by a person:</b><ul>" + d.flags.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") + "</ul>"));
+          if (d.year) box.appendChild(el("p", "facts", "Set text for exams in " + esc(d.year) + " only."));
+          if (d.ext) {
+            var tg = el("button", "btn ghost", ""); tg.type = "button";
+            var lab = function () { tg.textContent = S.coreOnly ? "Show Extended-only parts" : "Hide Extended-only parts (I take Core)"; tg.setAttribute("aria-pressed", S.coreOnly); };
+            tg.addEventListener("click", function () { S.coreOnly = !S.coreOnly; save(); box.classList.toggle("core-only", S.coreOnly); lab(); }); lab(); box.appendChild(tg);
+          }
+          box.appendChild(el("div", "", d.html));
+          box.appendChild(el("p", "facts report", "Spotted a mistake? <a target='_blank' rel='noopener' href='https://github.com/PENGUINPLAZE/syllabite/issues/new?title=" + encodeURIComponent("Problem in " + l.id) + "'>Report a problem with " + esc(l.id) + "</a> (opens GitHub, which needs a GitHub account)."));
+          return box; }],
+        ["Practice (" + d.qs.length + ")", function () {
+          var box = el("div", "practice");
+          if (!d.qs.length) box.innerHTML = "<p class='facts'>No questions for this lesson yet.</p>";
+          d.qs.forEach(function (q, i) { box.appendChild(questionBlock(q, i + 1)); });
+          return box; }],
+        ["Flashcards (" + d.cards.length + ")", function () { return deck(d.cards); }],
+        ["Papers and help", function () { return el("div", "notes", helpHtml(L.links, ref.t.id, l.id.slice(l.id.indexOf("-") + 1))); }]
+      ];
+      views.forEach(function (v, i) {
+        var b = el("button", "ltab", esc(v[0])); b.type = "button"; b.setAttribute("role", "tab");
+        b.addEventListener("click", function () {
+          [].forEach.call(tabs.children, function (c) { c.setAttribute("aria-selected", c === b); });
+          pane.innerHTML = ""; var node = v[1](); pane.appendChild(node); typeset(node);
+        });
+        tabs.appendChild(b); if (!i) b.click();
+      });
+    }, function () { pane.innerHTML = "<p>Could not load this lesson. Check your connection and try again.</p>"; });
+  }
+  function route() {
+    var k = location.hash.slice(1);
+    if (BYKEY[k]) showBook(k);
+    else if (LESSON[k]) showLesson(k);
+    else if (/-papers$/.test(k) && BYKEY[k.slice(0, -7)]) showPapers(k.slice(0, -7));
+    else closeBook(true);
+  }
   window.addEventListener("hashchange", route);
   $("panel").addEventListener("click", function (e) { if (e.target === this) closeBook(); });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeBook(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) closeBook(); });
 
   /* ---------- bookshop ---------- */
   var MATS = [

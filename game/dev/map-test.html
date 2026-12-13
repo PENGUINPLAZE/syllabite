@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Low Water: map test</title>
+<style>
+@font-face { font-family: "Bricolage"; src: url("../../fonts/bricolage.woff2") format("woff2");
+  font-weight: 200 800; font-stretch: 75% 100%; font-display: swap; }
+@font-face { font-family: "Atkinson"; src: url("../../fonts/atkinson-400.woff2") format("woff2");
+  font-weight: 400; font-display: swap; }
+@font-face { font-family: "Atkinson"; src: url("../../fonts/atkinson-700.woff2") format("woff2");
+  font-weight: 700; font-display: swap; }
+@font-face { font-family: "Shantell"; src: url("../../fonts/shantell.woff2") format("woff2");
+  font-weight: 300 800; font-display: swap; }
+:root {
+  --paper: #f3efe2; --ink: #22262e; --mud: #8a5a3c; --sea: #2f7f73; --lamp: #f08a24; --fog: #b9bdb8; --white: #fffdf6; --clay: #cfa67f;
+  --display: "Bricolage", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --body: "Atkinson", "Segoe UI", Verdana, sans-serif;
+  --hand: "Shantell", "Comic Sans MS", "Segoe Print", cursive;
+}
+body { margin: 0; padding: 16px; background: #e4dfd0; color: var(--ink); font: 400 16px/1.4 var(--body); }
+h1, h2 { font-family: var(--display); font-stretch: 75%; font-weight: 800; margin: 26px 0 6px; }
+h1 { margin-top: 0; }
+p { margin: 0 0 8px; max-width: 60em; }
+.sheet { max-width: 1000px; border: 2px solid var(--ink); background: var(--paper); }
+.phone { width: 360px; border: 2px solid var(--ink); background: var(--paper); }
+.row { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+#log { position: sticky; top: 0; z-index: 5; background: var(--ink); color: var(--paper); padding: 6px 10px; font: 500 14px/1.3 var(--hand); min-height: 1.3em; }
+</style>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../css/map.css">
+</head>
+<body>
+<h1>Low Water: map test</h1>
+<p>Made-up progress. Click or Tab to anything; the last pick shows in the dark strip.</p>
+<div id="log" aria-live="polite">nothing picked yet</div>
+
+<h2>Chart (two Choruses beaten on the Saltworks)</h2>
+<div class="sheet" id="chart"></div>
+
+<h2>Saltworks, tide stage 0: 1.1 cleared with two strays back, 1.2 open</h2>
+<div class="sheet" id="s0"></div>
+
+<h2>Saltworks, tide stage 1: 2.1 mastered, 2.2 and 2.3 cleared, 2.4 open, 2.3 selected</h2>
+<div class="sheet" id="s1"></div>
+
+<h2>Saltworks, tide stage 2: everything cleared, district 1 mastered</h2>
+<div class="sheet" id="s2"></div>
+
+<h2>Saltworks, tide stage 1, Core tier: 2.6 cleared, side post optional, four event marks</h2>
+<div class="sheet" id="core"></div>
+
+<h2>Saltworks, new game</h2>
+<div class="sheet" id="new"></div>
+
+<h2>360px wide</h2>
+<div class="row">
+  <div class="phone" id="p-chart"></div>
+  <div class="phone" id="p-s1"></div>
+  <div class="phone" id="p-s2"></div>
+</div>
+
+<script src="../data/world.js"></script>
+<script src="../data/lore.js"></script>
+<script src="../js/map.js"></script>
+<script>
+(function () {
+  var log = document.getElementById("log");
+  function onPick(info) { log.textContent = info.view + " / " + info.kind + " / " + info.id + " / " + (info.state || "-") + " : " + info.label; }
+  var D = "2026-12-10";
+  var P0 = { tier: "extended", stops: { "1.1": { cleared: D } }, districts: {}, strays: { "1.1": 2 } };
+  var P1 = { tier: "extended", stops: { "1.1": { cleared: D, mastered: D }, "1.2": { cleared: D }, "2.1": { cleared: D, mastered: D }, "2.2": { cleared: D }, "2.3": { cleared: D } },
+    districts: { "saltworks-d1": { chorus: D } }, strays: { "2.2": 3 }, owned: {} };
+  var P2 = { tier: "extended", stops: {}, districts: { "saltworks-d1": { chorus: D }, "saltworks-d2": { chorus: D } }, owned: { "glass-float": 1, "odd-boots": 1 } };
+  ["1.1", "1.2", "2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "2.7"].forEach(function (s) { P2.stops[s] = { cleared: D }; });
+  P2.stops["1.1"].mastered = D; P2.stops["1.2"].mastered = D; P2.stops["2.4"].mastered = D;
+  var PC = { tier: "core", stops: {}, districts: { "saltworks-d1": { chorus: D } } };
+  ["1.1", "1.2", "2.1", "2.2", "2.3", "2.4", "2.5", "2.6"].forEach(function (s) { PC.stops[s] = { cleared: D }; });
+  var M = window.LWTEST = {};
+  M.chart = LW.map.renderChart(document.getElementById("chart"), { progress: P2, onPick: onPick, here: "saltworks" });
+  M.s0 = LW.map.renderIsland(document.getElementById("s0"), { islandId: "saltworks", progress: P0, onPick: onPick });
+  M.s1 = LW.map.renderIsland(document.getElementById("s1"), { islandId: "saltworks", progress: P1, onPick: onPick, selected: "saltworks-2-3" });
+  M.s2 = LW.map.renderIsland(document.getElementById("s2"), { islandId: "saltworks", progress: P2, onPick: onPick });
+  M.core = LW.map.renderIsland(document.getElementById("core"), { islandId: "saltworks", progress: PC, onPick: onPick, tier: "core",
+    events: [{ feature: "the-hard", mark: "lighter-dry", early: true, text: "The old lighter is dry to the keel.", pick: true }, { feature: "sheet", mark: "rain", text: "First rain of the wet." },
+      { feature: "creek", mark: "fog-bank", text: "A fog bank in the creek." }, { feature: "jetty-kopi", mark: "kopi-queue", text: "A queue at the kopi stall." }] });
+  M.fresh = LW.map.renderIsland(document.getElementById("new"), { islandId: "saltworks", progress: {}, onPick: onPick });
+  M.pchart = LW.map.renderChart(document.getElementById("p-chart"), { progress: P1, onPick: onPick });
+  M.ps1 = LW.map.renderIsland(document.getElementById("p-s1"), { islandId: "saltworks", progress: P1, onPick: onPick });
+  M.ps2 = LW.map.renderIsland(document.getElementById("p-s2"), { islandId: "saltworks", progress: P2, onPick: onPick });
+})();
+</script>
+</body>
+</html>

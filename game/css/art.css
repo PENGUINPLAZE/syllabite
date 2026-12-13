@@ -1,0 +1,17 @@
+/* Low Water: the inks. Owner: art worker. Every drawing in js/art.js reads these variables and
+   carries the same values as fallbacks, so this file is only needed to change them in one place. */
+:root {
+  --paper: #f3efe2;
+  --ink: #22262e;
+  --mud: #8a5a3c;
+  --sea: #2f7f73;
+  --lamp: #f08a24;
+  --fog: #b9bdb8;
+  --white: #fffdf6;
+  --clay: #cfa67f;
+}
+.lw-art { display: block; max-width: 100%; height: auto; overflow: hidden; }
+/* A backdrop fills its box and keeps the ground: the svg itself is set to "xMidYMax slice". */
+.lw-backdrop { width: 100%; height: 100%; }
+/* Parts an animator moves turn about the point written on each group, in the drawing's own units. */
+.lw-art g[style*="transform-origin"] { transform-box: view-box; }

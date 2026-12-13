@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Low Water: art contact sheet</title>
+<link rel="stylesheet" href="../css/art.css">
+<style>
+@font-face { font-family: "Bricolage"; src: url("../../fonts/bricolage.woff2") format("woff2");
+  font-weight: 200 800; font-stretch: 75% 100%; font-display: swap; }
+@font-face { font-family: "Atkinson"; src: url("../../fonts/atkinson-400.woff2") format("woff2");
+  font-weight: 400; font-display: swap; }
+@font-face { font-family: "Atkinson"; src: url("../../fonts/atkinson-700.woff2") format("woff2");
+  font-weight: 700; font-display: swap; }
+@font-face { font-family: "Shantell"; src: url("../../fonts/shantell.woff2") format("woff2");
+  font-weight: 300 800; font-display: swap; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: Atkinson, sans-serif; font-size: 13px; }
+body.dark { --paper: #1d2228; --ink: #e9e4d4; --white: #f6f2e4; --fog: #6d7478; }
+header { padding: 14px 20px 0; }
+h1 { font-family: Bricolage, sans-serif; font-stretch: 75%; font-size: 30px; margin: 0; }
+h2 { font-family: Bricolage, sans-serif; font-stretch: 75%; font-size: 20px; margin: 0 0 10px; border-bottom: 2px solid var(--ink); padding-bottom: 3px; }
+section { padding: 16px 20px 20px; background: var(--paper); }
+.row { display: flex; flex-wrap: wrap; gap: 12px 14px; align-items: flex-end; }
+.cell { text-align: center; }
+.cell small { display: block; max-width: 150px; margin: 2px auto 0; line-height: 1.2; overflow-wrap: anywhere; }
+.w60 svg { width: 60px; } .w90 svg { width: 90px; } .w120 svg { width: 120px; } .w150 svg { width: 150px; }
+.w180 svg { width: 180px; } .w220 svg { width: 220px; } .w300 svg { width: 300px; } .w420 svg { width: 420px; } .w600 svg { width: 600px; }
+.w36 svg { width: 36px; } .w24 svg { width: 24px; } .w48 svg { width: 48px; }
+.phone { width: 360px; height: 200px; border: 2px solid var(--ink); }
+.phone svg { width: 100%; height: 100%; }
+p.note { margin: 0 0 10px; max-width: 70ch; }
+nav a { margin-right: 10px; color: var(--sea); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Low Water: art contact sheet</h1>
+  <p class="note">Everything <code>LW.art</code> draws, on the paper colour. Add <code>?dark</code> to the address to check the drawings follow the ink variables.</p>
+</header>
+<div id="sheet"></div>
+<script src="../data/world.js"></script>
+<script src="../data/characters.js"></script>
+<script src="../data/cosmetics.js"></script>
+<script src="../data/crew.js"></script>
+<script src="../js/art.js"></script>
+<script>
+(function () {
+  if (location.search.indexOf("dark") >= 0) document.body.className = "dark";
+  var A = LW.art, sheet = document.getElementById("sheet"), html = "";
+  function cell(svg, cap) { return '<div class="cell">' + svg + (cap ? "<small>" + cap + "</small>" : "") + "</div>"; }
+  function sec(id, title, cls, body, note) {
+    html += '<section data-shot="' + id + '"><h2>' + title + "</h2>" + (note ? '<p class="note">' + note + "</p>" : "") +
+      '<div class="row ' + (cls || "") + '">' + body + "</div></section>";
+  }
+  function safe(fn) { try { return fn(); } catch (e) { return '<pre style="color:#b00;max-width:200px;white-space:pre-wrap">' + e + "</pre>"; } }
+  var items = LW.data.cosmetics.items.filter(function (i) { return i.slice; });
+  var bySlot = {};
+  items.forEach(function (i) { (bySlot[i.slot] = bySlot[i.slot] || []).push(i.id); });
+
+  /* 1. figure */
+  var outfits = [
+    ["starter", {}],
+    ["pan hand set", { top: "work-shirt-sea", legs: "rolled-trousers-mud", head: "salt-rakers-hat", neck: "pan-kerchief", hand: "pan-rake", feet: "rope-sandals" }],
+    ["dressed in the dark", { top: "salt-sack-suit", legs: "rolled-trousers-ink", feet: "odd-boots", head: "weighers-eyeshade", hand: "tiffin-carrier", neck: "ferry-whistle" }],
+    ["wet day", { top: "work-shirt-fog", legs: "dyers-wrap", head: "flag-cloth-headscarf", neck: "neck-towel", hand: "paper-umbrella", back: "page-satchel" }],
+    ["carrier", { top: "work-shirt-mud", legs: "rolled-trousers-fog", feet: "rubber-boots", back: "salt-yoke", hand: "landing-net" }],
+    ["float", { top: "work-shirt-sea", legs: "rolled-trousers-ink", back: "glass-float", neck: "neck-towel", head: "salt-rakers-hat" }]
+  ];
+  var b = "";
+  ["stand", "answer", "hit", "win"].forEach(function (p) { b += cell(safe(function () { return A.figure({ pose: p }); }), "starter, " + p); });
+  outfits.slice(1).forEach(function (o) { b += cell(safe(function () { return A.figure({ worn: o[1] }); }), o[0]); });
+  sec("figure", "1. The ferry hand: poses and outfits", "w220", b);
+  b = "";
+  outfits.slice(1, 5).forEach(function (o, i) {
+    var p = ["answer", "hit", "win", "answer"][i];
+    b += cell(safe(function () { return A.figure({ worn: o[1], pose: p, skin: ["clay", "mud", "paper", "clay"][i] }); }), o[0] + ", " + p);
+  });
+  [60, 36].forEach(function (s) { ["stand", "answer"].forEach(function (p) { b += cell(safe(function () { return A.figure({ pose: p, size: s, worn: outfits[1][1] }); }), s + " px"); }); });
+  sec("figure2", "1b. Outfits in other poses, other skin inks, and small", "w220", b);
+
+  /* 2. cosmetics */
+  b = "";
+  items.forEach(function (i) { b += cell(safe(function () { return A.cosmeticIcon(i.id); }), i.id); });
+  sec("tags", "2. The 30 slice cosmetics as tags", "w120", b);
+  b = "";
+  items.forEach(function (i) { b += cell(safe(function () { return A.cosmeticIcon(i.id, { label: false }); })); });
+  sec("tags-small", "2b. Tags at thumbnail size (60 px)", "w60", b);
+  b = "";
+  items.forEach(function (i) {
+    if (LW.data.cosmetics.slots.filter(function (s) { return s.id === i.slot; })[0].on !== "figure") return;
+    var w = {}; w[i.slot] = i.id;
+    b += cell(safe(function () { return A.figure({ worn: w }); }), i.id);
+  });
+  sec("worn", "2c. Each figure item worn on the starter outfit", "w150", b);
+  b = "";
+  ["work-shirt-sea", "dyers-wrap", "salt-yoke", "paper-umbrella", "paint-lamp-stripe", "pennant-pells-second"].forEach(function (id) {
+    b += cell(safe(function () { return A.cosmetic(id); }), "cosmetic(" + id + ")"); });
+  sec("layers", "2d. Items as loose layers", "w150", b);
+
+  /* 3. boat */
+  b = cell(safe(function () { return A.boat({}); }), "bare tarred, nobody aboard");
+  b += cell(safe(function () { return A.boat({ worn: { paint: "paint-sea-green", pennant: "pennant-pells-second" }, crew: ["plank", "inspector"], figure: {} }); }), "sea green, Pell's second, two crew, hand");
+  b += cell(safe(function () { return A.boat({ worn: { paint: "paint-lamp-stripe", pennant: "pennant-boiling-house" }, crew: ["plank", "inspector", "hoy", "the-usual", "lodger", "old-hat"], figure: { worn: outfits[1][1] } }); }), "lamp stripe, Boiling House, all six");
+  b += cell(safe(function () { return A.boat({ worn: { paint: "paint-works-white", pennant: "pennant-clean-sheet" }, crew: ["the-usual"] }); }), "works white, clean sheet");
+  sec("boat", "3. The ferry", "w600", b);
+
+  if (A.crew) {
+    b = "";
+    var crew = ["plank", "inspector", "hoy", "the-usual", "lodger", "old-hat", "none"];
+    crew.forEach(function (id) { b += cell(safe(function () { return A.crew(id); }), id + ", idle"); });
+    crew.slice(0, 6).forEach(function (id) { b += cell(safe(function () { return A.crew(id, { pose: "act" }); }), id + ", act"); });
+    sec("crew", "4. Crew", "w300", b);
+    b = "";
+    crew.forEach(function (id) { b += cell(safe(function () { return A.crewIcon(id); }), id); });
+    crew.slice(0, 6).forEach(function (id) { b += cell(safe(function () { return A.crewIcon(id, { blank: true }); }), "not met"); });
+    crew.slice(0, 6).forEach(function (id) { b += cell(safe(function () { return A.crew(id, { size: 64 }); }), "64 px"); });
+    sec("crew-icons", "4b. Crew icons, not-met blanks, and small", "w120", b);
+  }
+  if (A.rote) {
+    var states = ["perched", "reciting", "hit", "low", "unfolding", "sheet"];
+    b = "";
+    [0, 1, 2, 3].forEach(function (vv) { states.forEach(function (s) {
+      b += cell(safe(function () { return A.rote({ variant: vv, state: s, sentence: "Boiling and evaporation are the same thing." }); }), "variant " + vv + ", " + s); }); });
+    sec("rotes", "5. Rotes: four folds, six states", "w180", b);
+    b = "";
+    [0, 1, 2, 3].forEach(function (vv) { b += cell(safe(function () { return A.rote({ variant: vv, state: "perched", size: 64 }); }), "64 px"); });
+    b += cell(safe(function () { return A.page({ size: 200 }); }), "page()") + cell(safe(function () { return A.page({ size: 200, blank: true }); }), "page({blank})");
+    sec("rotes-small", "5b. Rotes small, and the Almanac page", "", b);
+    b = "";
+    [1, 2].forEach(function (c) { [1, 2, 3, "beaten"].forEach(function (ph) {
+      b += cell(safe(function () { return A.chorus({ id: "saltworks-chorus-" + c, phase: ph }); }), "Chorus " + c + ", phase " + ph); }); });
+    sec("chorus", "6. The two Choruses", "w300", b);
+  }
+  if (A.person) {
+    var ppl = LW.data.characters.people.filter(function (p) { return p.slice; });
+    b = "";
+    ppl.forEach(function (p) { b += cell(safe(function () { return A.person(p.id); }), p.id); });
+    sec("people", "7. People, clear", "w180", b);
+    b = "";
+    ppl.forEach(function (p) { b += cell(safe(function () { return A.person(p.id, { state: "fogged" }); }), p.id + ", fogged"); });
+    sec("people-fogged", "7b. People, fogged", "w180", b);
+    b = "";
+    ppl.forEach(function (p) { b += cell(safe(function () { return A.person(p.id, { size: 64 }); })); });
+    ppl.forEach(function (p) { b += cell(safe(function () { return A.person(p.id, { size: 64, state: "fogged" }); })); });
+    sec("people-small", "7c. People at 64 px", "", b);
+  }
+  if (A.backdrop) {
+    var bds = ["tutorial", "hub", "saltworks-1-1", "saltworks-1-2", "saltworks-chorus-1", "saltworks-2-1", "saltworks-2-2", "saltworks-2-3",
+      "saltworks-2-4", "saltworks-2-5", "saltworks-2-6", "saltworks-2-7", "saltworks-chorus-2"];
+    b = "";
+    bds.forEach(function (k) { b += cell(safe(function () { return A.backdrop(k); }), k); });
+    sec("backdrops", "8. Battle backdrops", "w600", b);
+    b = "";
+    bds.slice(2, 8).forEach(function (k) { b += '<div class="cell"><div class="phone">' + safe(function () { return A.backdrop(k, { fog: true }); }) + "</div><small>" + k + ", fog, 360 x 200 box</small></div>"; });
+    sec("backdrops-phone", "8b. Backdrops in a phone-width box, with fog", "", b);
+  }
+  if (A.icon) {
+    b = "";
+    A.iconNames.forEach(function (n) { b += cell(safe(function () { return A.icon(n); }), n); });
+    sec("icons", "9. Icons", "w48", b);
+    b = "";
+    A.iconNames.forEach(function (n) { b += cell(safe(function () { return A.icon(n, { size: n.indexOf("knot") === 0 ? 48 : 24 }); })); });
+    sec("icons-small", "9b. Icons at 24 px", "", b);
+    b = cell(safe(function () { return A.logo({ size: 420 }); }), "logo()") + cell(safe(function () { return A.logo({ size: 160 }); }), "160 px") +
+      '<div class="cell"><div style="width:300px;height:180px;border:2px solid var(--ink);background-image:' + A.paperTextureUrl().replace(/"/g, "&quot;") + '"></div><small>paperTextureUrl() as a background</small></div>' +
+      cell(safe(function () { return A.paperTexture({ size: 180 }); }), "paperTexture()");
+    sec("logo", "10. Wordmark and paper grain", "", b);
+  }
+  sheet.innerHTML = html;
+})();
+</script>
+</body>
+</html>
